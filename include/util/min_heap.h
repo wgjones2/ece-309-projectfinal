@@ -31,31 +31,27 @@ class MinHeap {
 public:
     explicit MinHeap(Less less = Less()) : less_(std::move(less)) {}
 
-    // Adds value. O(log n).
+    //push - adds a value to the heap, o(log n)
     void push(T value) {
-        // TODO: append to data_, then sift the new element up.
-        // Clue: compare with less_(a, b), never a < b. Some element types
-        // (e.g. the provided memory_store.cpp's Scored struct) have no
-        // operator<, and a min-heap of std::greater must still work.
-        (void)value;
+        //add the value to the end of data_ (use std::move so big strings are not copied)
+        //call sift_up on the last index (data_.size() - 1) to move it into the right place
     }
 
-    // The smallest element. Throws std::out_of_range if empty. O(1).
+    //top - returns the smallest element without removing it, o(1)
     const T& top() const {
-        // TODO
-        throw std::out_of_range("MinHeap::top not implemented");
+        //if the heap is empty then throw std::out_of_range
+        //else, return the root, data_[0]
     }
 
-    // Removes and returns the smallest element. Throws std::out_of_range if
-    // empty. O(log n).
+    //pop - removes and returns the smallest element, o(log n)
     T pop() {
-        // TODO: save the root, move the last element to the root, shrink,
-        // sift down, return the saved root.
-        // Clue: check empty() first. With one element, there is no "last
-        // element" to move: just take it and pop_back().
-        // Clue: T result = std::move(data_[0]); then move the last element
-        // into slot 0 (moving avoids copying big strings).
-        throw std::out_of_range("MinHeap::pop not implemented");
+        //if the heap is empty, throw std::out_of_range
+        //save the root in a local variable (T result = std::move(data_[0]))
+        //if there is only one element, pop_back and return result
+        //otherwise move the last element into index 0, then pop_back
+        //(moving the last element keeps the tree complete, the only spot that can now break the heap order is the root)
+        //call sift_down on index 0 to move the new root into the right place
+        //return result
     }
 
     std::size_t size() const noexcept { return data_.size(); }
@@ -63,43 +59,45 @@ public:
     void        clear() noexcept { data_.clear(); }
 
 private:
-    // ===== YOUR HELPERS AND MEMBERS =====
-    // Children of index i are 2i+1 and 2i+2; its parent is (i-1)/2.
-    // Suggested: void sift_up(std::size_t i);  void sift_down(std::size_t i);
-    // Clue: use std::size_t (not int) for indices, or -Wsign-compare warns
-    // every time you compare with data_.size(). Careful: (i-1)/2 with i == 0
-    // underflows, so sift_up must stop at i == 0.
-    // Clue: in sift_down, the right child may not exist: check
-    // 2*i+2 < data_.size() before reading it. Swap with the SMALLER child.
+// Helper functions for maintaining the heap property
+    //data_ stores the tree level by level: the root is data_[0], the children of index i are 2i+1 and 2i+2, its parent is (i - 1) / 2
+    //heap property: every element is not bigger (by less_) than its children, so the smallest is always at data_[0]
+    //sift_up - moves the element at index i up while it is smaller than its parent
+    void sift_up(std::size_t i) {
+        //while i is not 0 (the root has no parent, and (0 - 1) / 2 would wrap around):
+        // parent = (i - 1) / 2
+        // if less_(data_[i], data_[parent]) is true, std::swap them and set i = parent
+        // otherwise stop, the element is in the right place
+    }
+
+    //sift_down - moves the element at index i down while one of its children is smaller than it
+    void sift_down(std::size_t i) {
+        //loop until the element is in the right place:
+        // left = 2 * i + 1 and right = 2 * i + 2
+        // if left >= data_.size(), stop (i has no children)
+        // smaller = left
+        // if right < data_.size() and less_(data_[right], data_[left]) is true, smaller = right
+        // if less_(data_[smaller], data_[i]) is true then std::swap them and set i = smaller
+        // otherwise stop - the element is in the right place
+        //(always swap with the smaller child, swapping with the bigger one would put it above a smaller value)
+    }
 
     std::vector<T> data_;
     Less           less_;
 };
 
-// Returns the k LARGEST items of `items` (by `less`), largest first.
-//   * k == 0 or items empty -> empty result
-//   * k >= items.size()     -> every item, largest first
-// Must keep a MinHeap of at most k items (the k largest seen so far, with
-// the smallest of them on top), so it runs in O(n log k) time and O(k) extra
-// space. Items that compare equal may come out in any order.
+//top_k - returns the k largest items, largest first, keeping a min-heap of at most k items, o(n log k)
 template <typename T, typename Less = std::less<T>>
 std::vector<T> top_k(const std::vector<T>& items, std::size_t k, Less less = Less()) {
-    // TODO: keep a MinHeap<T, Less> of at most k items. For each item: if
-    // the heap has fewer than k items, push it; otherwise, if the heap's top
-    // is less than the item, pop the top and push the item. At the end, pop
-    // everything (smallest first) and return it reversed.
-    //
-    // Clues:
-    //  * k == 0: return {} BEFORE the loop (top() on an empty heap throws).
-    //  * Build the heap WITH the comparator:  MinHeap<T, Less> heap(less);
-    //    Writing  MinHeap<T, Less> heap;  fails for lambdas ("use of deleted
-    //    function ... lambda") because a lambda can't be default-constructed.
-    //  * "top is less than the item" means  less(heap.top(), item),  not
-    //    heap.top() < item.  Read less(a, b) as "a is WORSE than b": the heap
-    //    keeps the k best items with the worst of them on top.
-    //  * std::reverse (from <algorithm>) flips a vector.
-    (void)items;
-    (void)k;
-    (void)less;
-    return {};
+    //if k is 0 or items is empty, return an empty vector right away (before anything calls heap.top())
+    //make the heap with the same comparator: MinHeap<T, Less> heap(less);
+    //(the heap always holds the best k items seen so far, and its top is the worst of those k)
+    //for each item in items:
+    // if heap.size() < k, push the item
+    // else if less(heap.top(), item) is true (the worst kept item is worse than this one), pop the top and push the item
+    // otherwise skip the item
+    //make an empty result vector
+    //while the heap is not empty, push_back(heap.pop()) into result (they come out smallest first)
+    //std::reverse the result so the largest is first
+    //return result
 }

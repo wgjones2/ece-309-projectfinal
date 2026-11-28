@@ -4,41 +4,52 @@
 #include "util/min_heap.h"
 #include "util/text.h"
 
+#include <utility>
+
+namespace {
+//worse_score - functor passed to top_k, returns true when pair a is worse than pair b
+//each pair is (score, doc_id): a lower score is worse, and with equal scores the larger doc_id is worse
+struct WorseScore {
+    bool operator()(const std::pair<std::size_t, std::size_t>& a,
+                    const std::pair<std::size_t, std::size_t>& b) const {
+        //if a.first < b.first, return true (a has the lower score)
+        //if a.first== b.first, return a.second > b.second (the larger doc_id loses the tie)
+        //otherwise return false
+        //(top_k keeps the items that are not worse, so this must answer "is a worse", the opposite of a std::sort order)
+    }
+};
+}
+
+//add - adds doc_id to the posting list of every distinct word in text
 void SkillIndex::add(std::size_t doc_id, std::string_view text) {
-    // TODO
-    // Clue: use unique_tokens(text), not tokenize(text): a word that appears
-    // twice in one document must post its doc_id only once.
-    (void)doc_id;
-    (void)text;
+    //for each word in unique_tokens(text) (unique, so a repeated word only posts doc_id once):
+    // postings_[word].push_back(doc_id) (using [] is fine here, it creates the list the first time a word is seen)
 }
 
+//postings - the posting list for a word, or nullptr if no document has it
 const std::vector<std::size_t>* SkillIndex::postings(std::string_view word) const {
-    // TODO
-    // Clue: the map's keys are std::string, so find(word) with a
-    // string_view does not compile in C++17: use find(std::string(word)).
-    // Return the address of the vector inside the map (&it->second).
-    (void)word;
-    return nullptr;
+    //look the word up with postings_.find(std::string(word)) (find with a string_view does not compile in c++17)
+    //if it is postings_.end(), return nullptr
+    //otherwise return the address of the list inside the map (&it->second)
 }
 
+//word_count - number of distinct words in the index
 std::size_t SkillIndex::word_count() const noexcept {
-    // TODO
-    return 0;
+    //return postings_.size()
 }
 
+//search - up to k doc ids that share the most distinct words with the query, best first
 std::vector<std::size_t> SkillIndex::search(std::string_view query, std::size_t k) const {
-    // TODO: score documents using only the posting lists of the query's
-    // words, then rank with top_k().
-    // Clues:
-    //  * Count with  std::unordered_map<std::size_t, std::size_t> score;
-    //    walking the posting list of each word of unique_tokens(query)
-    //    (a repeated query word counts once).
-    //  * Put (score, doc_id) pairs in a vector and call top_k with a
-    //    comparator meaning "a is WORSE than b": lower score is worse; with
-    //    equal scores the LARGER doc_id is worse.
-    //  * Don't copy the lambda in skill_index_linear.cpp: that one is a
-    //    std::sort order ("a comes first"), the opposite direction.
-    (void)query;
-    (void)k;
-    return {};
+    //if k is 0, return an empty vector
+    //make an unordered_map<size_t, size_t> score (doc_id -> how many distinct query words it contains)
+    //for each word in unique_tokens(query) (a repeated query word only counts once):
+    // list = postings(word)
+    // if list is nullptr, skip this word
+    // otherwise for each doc_id in the list, add one to score[doc_id]
+    // (score[doc_id] is fine here, a doc seen for the first time starts at 0 and only matching docs ever get an entry)
+    //if score is empty (empty query or no matches), return an empty vector
+    //copy every (score, doc_id) pair out of the map into a vector<std::pair<size_t, size_t>> pairs
+    //best = top_k(pairs, k, WorseScore()) (best first, no sorting)
+    //make a result vector and push_back the doc_id (.second) of each pair in best
+    return result;
 }

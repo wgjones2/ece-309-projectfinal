@@ -4,28 +4,26 @@
 
 #include <utility>
 
+//add - adds a child policy to the end of the chain, returns false for nullptr
 bool PolicyChain::add(std::unique_ptr<Policy> child) {
-    // TODO
-    // Clue: a unique_ptr cannot be copied. Check for nullptr first, then
-    // children_.push_back(std::move(child)). Plain push_back(child) gives a
-    // long error mentioning "use of deleted function unique_ptr(const unique_ptr&)".
-    (void)child;
-    return false;
+    //if child is nullptr, return false and add nothing
+    //otherwise children_.push_back(std::move(child)) (a unique_ptr can only be moved, not copied)
+    //return true
 }
 
 std::size_t PolicyChain::size() const noexcept { return children_.size(); }
 
+//evaluate - runs the children in order: the first deny stops the chain, otherwise the first ask wins, otherwise allow
 Decision PolicyChain::evaluate(const CommandRequest& req) {
-    // TODO
-    // Clues:
-    //  * Handle the empty chain before the loop (Deny, policy "chain").
-    //  * Loop with  for (const auto& child : children_)  (the & matters:
-    //    unique_ptr can't be copied) and call child->evaluate(req).
-    //  * Don't keep a "most restrictive so far" maximum: that returns the
-    //    LAST Ask. Instead: return a Deny the moment you see one; remember
-    //    only the FIRST Ask; after the loop return that Ask if there was one.
-    //  * The enum is nested: write Decision::Kind::Deny, not Deny or
-    //    Decision::Deny.
-    (void)req;
-    return Decision::deny("not implemented", name());
+    //if children_ is empty, return Decision::deny("empty chain denies by default", name())
+    //make a Decision first_ask and a bool found_ask = false
+    //for each child in children_ (use const auto& so the unique_ptr is not copied):
+    // decision = child->evaluate(req)
+    // (a child can be another PolicyChain, its evaluate already returns the leaf's decision, so nothing special is needed)
+    // if decision.kind == Decision::Kind::Deny, return decision right away (later children are not evaluated)
+    // if decision.kind == Decision::Kind::Ask and found_ask is false, first_ask = decision and found_ask = true
+    //after the loop:
+    //(reaching here means no child said deny)
+    // if found_ask is rtue, return first_ask unchanged.
+    // otherwise every child allowed, so return Decision::allow("every policy allowed it", name())
 }

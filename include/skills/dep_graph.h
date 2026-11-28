@@ -65,17 +65,18 @@ public:
     std::vector<std::string> dependents(const std::string& name) const;
 
 private:
-    // ===== YOUR REPRESENTATION GOES HERE =====
-    // A suggested start (change it if you like):
-    std::unordered_map<std::string, std::vector<std::string>> requires_;     // node -> requirements
-    std::unordered_map<std::string, std::vector<std::string>> required_by_;  // target -> nodes needing it
-    // Clue: if you keep required_by_ for the BFS, add_edge must fill it too.
-    // Clue: order_from() and the others are const, so requires_[name] does
-    // not compile there ("discards qualifiers") - and it would insert a new
-    // key anyway. Use requires_.find(name) and compare with requires_.end().
-    // Clue: a recursive DFS helper needs a declaration here, e.g.
-    //   bool dfs(const std::string& node, std::unordered_map<std::string, int>& color,
-    //            std::vector<std::string>& path, std::vector<std::string>* out,
-    //            std::string* error) const;
-    // (or write it as a free function in an anonymous namespace in the .cpp).
+    //every node is a key in requires_, and its value is the list of names it requires (in the order the edges were added)
+    //a node with no requirements still has a key, with an empty list
+    std::unordered_map<std::string, std::vector<std::string>> requires_;
+
+    //no reverse edge map
+    //dependents() rebuilds the reversed edges from requires_
+    //keeps add_edge simple but hurts dependents() performance
+    // this is a trade-off that I can mention in the writing/design log
+
+    //dfs - recursive helper for order_from, colors are 0 = white (not visited), 1 = gray (on the path), 2 = black (finished)
+    //color and path are references and out and error are pointers, so every recursive call shares the same ones
+    bool dfs(const std::string& node, std::unordered_map<std::string, int>& color,
+             std::vector<std::string>& path, std::vector<std::string>* out,
+             std::string* error) const;
 };
