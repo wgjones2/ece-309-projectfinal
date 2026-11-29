@@ -31,73 +31,123 @@ class MinHeap {
 public:
     explicit MinHeap(Less less = Less()) : less_(std::move(less)) {}
 
-    //push - adds a value to the heap, o(log n)
+    //push - adds a value to the heap O(log(n))
     void push(T value) {
-        //add the value to the end of data_ (use std::move so big strings are not copied)
-        //call sift_up on the last index (data_.size() - 1) to move it into the right place
+        data_.push_back(std::move(value)); //add the value to the end without copying
+        sift_up(data_.size() - 1); //move the new element up into thre correct place
     }
 
-    //top - returns the smallest element without removing it, o(1)
+    //top - returns the smallest element without removing it, O(1)
     const T& top() const {
-        //if the heap is empty then throw std::out_of_range
+        if (data_.empty()) { //if the heap is empty, throw an exception
+            throw std::out_of_range("MinHeap::top: empty heap");
+        } //cannot read from an empty heap
         //else, return the root, data_[0]
+        return data_[0]; 
     }
 
-    //pop - removes and returns the smallest element, o(log n)
+    //pop - removes and returns the smallest element - O(log(n))
     T pop() {
-        //if the heap is empty, throw std::out_of_range
-        //save the root in a local variable (T result = std::move(data_[0]))
-        //if there is only one element, pop_back and return result
-        //otherwise move the last element into index 0, then pop_back
-        //(moving the last element keeps the tree complete, the only spot that can now break the heap order is the root)
-        //call sift_down on index 0 to move the new root into the right place
-        //return result
+        if (data_.empty()) { //cannot pop from an empty heap
+            throw std::out_of_range("MinHeap::pop: empty heap");
+        }
+        //else: not empty
+        T result = std::move(data_[0]); //save the root before replacing it
+        if (data_.size() == 1) { //if there is only one element, just pop it and return the result
+            data_.pop_back();
+            return result;
+        }
+        //else more than one:
+        data_[0] = std::move(data_.back()); //move the last elemeent to the root
+        data_.pop_back(); //pop the last element
+        sift_down(0); //move the new root down to the correct place
+        return result;
     }
 
+    //size - returns the number of elements in the heap, O(1)
     std::size_t size() const noexcept { return data_.size(); }
+    //empty - returns true if the heap is empty, O(1)
     bool        empty() const noexcept { return data_.empty(); }
+    //clear - removes all elements from the heap, O(1)
     void        clear() noexcept { data_.clear(); }
 
 private:
-// Helper functions for maintaining the heap property
-    //data_ stores the tree level by level: the root is data_[0], the children of index i are 2i+1 and 2i+2, its parent is (i - 1) / 2
-    //heap property: every element is not bigger (by less_) than its children, so the smallest is always at data_[0]
-    //sift_up - moves the element at index i up while it is smaller than its parent
+// Helper functions for maintaining the heap property:
+
+    //data_ stores the tree level by level: root is data_[0], children of i are 2i+1 and 2i+2, parent is (i - 1) / 2
+	//sift_up - moves the element at index i up while it is smaller than its parent, maintaining the heap property
     void sift_up(std::size_t i) {
         //while i is not 0 (the root has no parent, and (0 - 1) / 2 would wrap around):
-        // parent = (i - 1) / 2
-        // if less_(data_[i], data_[parent]) is true, std::swap them and set i = parent
-        // otherwise stop, the element is in the right place
+        while (i != 0) {
+            std::size_t parent = (i - 1) / 2; //calculate the parent index of i
+            if (less_(data_[i], data_[parent])) { //if the current element is smaller than its parent
+                std::swap(data_[i], data_[parent]); //swap them
+                i = parent; //move i up to the parent's index
+            } else {
+                break; // otherwise stop, the element is in the right place
+            }
+        }
     }
 
     //sift_down - moves the element at index i down while one of its children is smaller than it
     void sift_down(std::size_t i) {
         //loop until the element is in the right place:
-        // left = 2 * i + 1 and right = 2 * i + 2
-        // if left >= data_.size(), stop (i has no children)
-        // smaller = left
-        // if right < data_.size() and less_(data_[right], data_[left]) is true, smaller = right
-        // if less_(data_[smaller], data_[i]) is true then std::swap them and set i = smaller
-        // otherwise stop - the element is in the right place
+        while (true) {
+            std::size_t left = 2 * i + 1; //index of the left child of i
+            std::size_t right = 2 * i + 2; //index of the right child of i
+            if (left >= data_.size()) {
+                break; // i has no children
+            }
+            //determine which smaller
+            std::size_t smaller = left; //first assume the left is smaller
+            //if the right child exists AND is actually smaller than the left, update smaller to be the right child
+            if (right < data_.size() && less_(data_[right], data_[left])) {
+                smaller = right;
+            }
+            //if the smaller child is smaller than current
+            if (less_(data_[smaller], data_[i])) {
+                std::swap(data_[smaller], data_[i]); //swap with smaller child
+                i = smaller;//move i down to the smaller child's index
+            } else {
+                break; //otherwise stop, the element is in the right place
+            }
+        }
+            } else {
+                break; // the element is in the right place
+            }
+        }
         //(always swap with the smaller child, swapping with the bigger one would put it above a smaller value)
     }
-
+    
+    //data members of the heap
     std::vector<T> data_;
     Less           less_;
 };
 
-//top_k - returns the k largest items, largest first, keeping a min-heap of at most k items, o(n log k)
+//top_k - returns the k largest items, largest first, keeping a min-heap of at most k items, O(n log(k))
 template <typename T, typename Less = std::less<T>>
 std::vector<T> top_k(const std::vector<T>& items, std::size_t k, Less less = Less()) {
-    //if k is 0 or items is empty, return an empty vector right away (before anything calls heap.top())
+    //if k is 0 or items is empty
+    if (k == 0 || items.empty()) {
+        return {}; //return an empty vector right away (before anything calls heap.top())
+    }
     //make the heap with the same comparator: MinHeap<T, Less> heap(less);
-    //(the heap always holds the best k items seen so far, and its top is the worst of those k)
-    //for each item in items:
-    // if heap.size() < k, push the item
-    // else if less(heap.top(), item) is true (the worst kept item is worse than this one), pop the top and push the item
-    // otherwise skip the item
+    MinHeap<T, Less> heap(less);
+    for (std::size_t i = 0; i < items.size(); ++i) { //check every item in the input vector
+        if (heap.size() < k) { //if that item can be added to the heap (still room)
+            heap.push(items[i]); //add the item to the heap
+        } else if (less(heap.top(), items[i])) { //if the current item is better than the worst in the heap
+            heap.pop(); //remove the worst
+            heap.push(items[i]); //add the current item
+        } //otherwise skip the item
+    }
     //make an empty result vector
-    //while the heap is not empty, push_back(heap.pop()) into result (they come out smallest first)
+    std::vector<T> result;
+    //while the heap is not empty
+    while (!heap.empty()) {
+        result.push_back(heap.pop()); //push_back(heap.pop()) into result (they come out smallest first)
+    } //popping gives smallest first
     //std::reverse the result so the largest is first
-    //return result
+    std::reverse(result.begin(), result.end());
+    return result; //return the top k items, largest first
 }
