@@ -112,10 +112,6 @@ private:
                 break; //otherwise stop, the element is in the right place
             }
         }
-            } else {
-                break; // the element is in the right place
-            }
-        }
         //(always swap with the smaller child, swapping with the bigger one would put it above a smaller value)
     }
     
