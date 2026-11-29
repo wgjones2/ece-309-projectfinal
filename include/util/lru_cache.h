@@ -25,6 +25,10 @@
 #include <utility>
 #include <vector>
 
+//creating a template for the LRU cache class
+//Key is the type of the cache key
+//Value is the type of the cache value
+//Hash is the hash function for the key, defaulting to std::hash<Key>
 template <typename Key, typename Value, typename Hash = std::hash<Key>>
 class LruCache {
 public:
@@ -44,65 +48,87 @@ public:
     // Copying a cache of raw-pointer nodes is not needed; forbid it.
     LruCache(const LruCache&) = delete;
     LruCache& operator=(const LruCache&) = delete;
+    
     //Using the simplistic naming convention for the functions: get, put, contains, erase, clear given in spec
+    
     //get function - looks up a key, on a hit moves it to the front and returns its value, on a miss returns nullptr
     const Value* get(const Key& key) {
-        //look the key up with map_.find(key) (never map_[key], on a miss that inserts the key)
-        //if it is map_.end(): add one to stats_.misses and return nullptr
-        //otherwise get the node pointer from the map entry
-        //move the node to the front: unlink(node) then push_front(node)
-        //(head_ is the most recently used node and tail_ is the least recently used one)
-        //add one to stats_.hits
-        //return a pointer to the node's value (&node->value)
+        auto it = map_.find(key); //look up without inserting on a miss
+        if (it == map_.end()) { //if key is not in cache
+            ++stats_.misses; //increment miss count
+            return nullptr; //return nullptr which means the key was not found in the cache
+        }
+        Node* node = it->second; //get the poitner to the cached node
+        unlink(node); //remove the node from its current position in the list
+        push_front(node); //move the node to the front (most recently used)
+        ++stats_.hits; //increment hit count
+        return &node->value; //return a pointer to the value of the node
     }
 
     //put - adds or updates a key, evicting the least recently used entry if the cache is full
     void put(const Key& key, Value value) {
-        //if capacity_ is 0, do nothing and return
-        //look the key up with map_.find(key)
-        //if the key is already there:
-        // replace node->value with the new value (std::move it in)
-        // move the node to the front: unlink(node) then push_front(node)
-        // return (no eviction, no hit or miss counted)
-        //if the key was not found (the return above only happens for an existing key), the steps below run:
-        // if the cache is full (map_.size() == capacity_):
-        //  victim = tail_ (the least recently used node)
-        //  unlink(victim)
-        //  map_.erase(victim->key) (do this before deleting the node)
-        //  delete victim
-        //  add one to stats_.evictions
-        // make the new node with new Node{key, std::move(value), nullptr, nullptr}
-        // push_front(the new node)
-        // store the new node pointer in map_ under key
+        if (capacity_ == 0) {
+            return; //if capacity_ is 0 then do nothing and return
+        }
+        auto it = map_.find(key); //look the key up with map_.find(key)
+        if (it != map_.end()) { //if the key is already there
+            Node* node = it->second;
+            node->value = std::move(value); //replace node->value with the new value
+            unlink(node); //unlink the node from its current position
+            push_front(node); //and push to the front
+            return; //no eviction thus no hit or miss counted
+        }
+        if (map_.size() == capacity_) { //if the cache is full
+            Node* victim = tail_; //the least recently used node
+            unlink(victim); //unlink the victim from the list
+            map_.erase(victim->key); //remove the key from the map before deleting the node
+            delete victim; //free the memory of the victim node
+            ++stats_.evictions; //add one to stats_.evictions
+        }
+        Node* node = new Node{key, std::move(value), nullptr, nullptr}; //make the new node
+        push_front(node); //push_front(the new node)
+        map_[key] = node; //store the new node pointer in map_ under key
     }
 
     //contains - true if the key is cached, does not change recency or stats
     bool contains(const Key& key) const {
-        //return true if map_.find(key) is not map_.end() (map_[key] does not compile in a const function)
+        return map_.find(key) != map_.end(); //return true if map_.find(key) is not map_.end()
     }
 
     //erase - removes the key if it is cached (not an eviction), returns whether it was there
     bool erase(const Key& key) {
-        //look the key up with map_.find(key)
-        //if it is map_.end(), return false
-        //otherwise get the node pointer, unlink(node), erase the key from map_, then delete the node
-        //(unlink first so the neighbors stop pointing at the node before it is freed)
-        //return true
+        auto it = map_.find(key); //look the key up
+        if (it == map_.end()) { //if it is not in the map then return false
+            return false;
+        }
+        //else, it is:
+        Node* node = it->second; //get the node pointer
+        unlink(node); //unlink the node from the list
+        map_.erase(it); //remove entry from the map
+        delete node; //delete the node
+        return true;
     }
 
     //clear - deletes every node and empties the map, stats are kept
     void clear() {
-        // current = head_
-        // while current is not nullptr:
-        //  save current->next in a local variable (it cannot be read after delete)
-        //  delete current
-        //  current = the saved next node
-        // map_.clear()
-        // set head_ and tail_ to nullptr
+        Node* current = head_; //start at the front of the list
+        //iterate through the list and delete each node
+        while (current != nullptr) {
+            Node* next = current->next; //save current->next in a local variable (it cannot be read after delete)
+            delete current; //delete current
+            current = next; //current = the saved next node
+        }
+        //then, after all nodes are deleted, clear the map and reset head_ and tail_
+        map_.clear(); //clear the map
+        head_ = nullptr; //set head_ to nullptr
+        tail_ = nullptr; //set tail_ to nullptr
     }
 
+    //size - returns the number of cached items
     std::size_t size() const noexcept { return map_.size(); }
+    //capacity - returns the maximum number of items that can be cached
     std::size_t capacity() const noexcept { return capacity_; }
+    //stats - returns the current cache statistics
     Stats       stats() const noexcept { return stats_; }
 
     // Keys from most to least recently used, by walking the list from head_.
@@ -114,6 +140,7 @@ public:
     }
 
 private:
+    //Node - represents a node in the doubly linked list
     struct Node {
         Key   key;
         Value value;
@@ -123,21 +150,30 @@ private:
 
     //unlink - takes node n out of the list without deleting it
     void unlink(Node* n) {
-        //if n->prev is not nullptr, set n->prev->next = n->next
-        //otherwise n was the head, so head_ = n->next
-        //if n->next is not nullptr, set n->next->prev = n->prev
-        //otherwise n was the tail, so tail_ = n->prev
-        //set n->prev and n->next to nullptr
-        //(unlinking the only node leaves head_ and tail_ both nullptr)
-        //(at most 4 pointer writes no matter how long the list is, so unlink is o(1))
+        if (n->prev != nullptr) { //if the node is not the head
+            n->prev->next = n->next; //then bypass n from the left
+        } else { //else it is the head
+            head_ = n->next; //update head_ to the next node
+        }
+        if (n->next != nullptr) { //if the node is not the tail
+            n->next->prev = n->prev; //then bypass n from the right
+        } else { //else it is the tail
+            tail_ = n->prev; //update tail_ to the previous node
+        }
+        n->prev = nullptr; //clear n's prev and next pointers
+        n->next = nullptr;
     }
 
     //push_front- puts node n at the front of the list as the most recently used
     void push_front(Node* n) {
-        //set n->prev = nullptr and n->next = head_
-        //if head_ is not nullptr, set head_->prev = n
-        //otherwise the list was empty, so tail_ = n too
-        //head_ = n
+        n->prev = nullptr; //set n's prev to nullptr
+        n->next = head_; //set n's next to the current head
+        if (head_ != nullptr) { //if the list is not empty
+            head_->prev = n; //update the current head's prev to n
+        } else { //if the list was empty
+            tail_ = n; //update tail_ to n as well
+        }
+        head_ = n; //update head_ to n
     }
 
     //map_ and the list share the same Node pointers: map_ finds a node by key in o(1), the list keeps the recency order
