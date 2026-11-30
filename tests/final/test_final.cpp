@@ -388,12 +388,44 @@ TEST(ctx_protected_items_and_over_budget) {
 
 //pol_each_policy_cases - spec §8 item 5: allow, deny and ask for each single policy
 TEST(pol_each_policy_cases) {
-    //AllowlistPolicy({"ls"}): "ls" is Allow, "rm" is Deny, and policy is "allowlist"
-    //ArgumentPatternPolicy({";", "rm -rf"}): {"cat", {"a;", "b"}} is Deny, {"rm", {"-rf", "/"}} is Deny, {"ls"} is Allow
-    //ConfirmPolicy({"git"}): "git" is Ask, "ls" is Allow
-    //RateLimitPolicy(0, 10.0, clock): any request is Deny
-    //(make a ManualClock clock first, and a CommandRequest with req.program and req.args set for each case)
-    //check every decision has a non-empty reason
+    AllowlistPolicy allowlist({"ls"}); //only "ls" is allowed
+    CommandRequest req_ls{"ls", {}}; //request for "ls" command
+    CommandRequest req_rm{"rm", {}}; //request for "rm" command
+    Decision d_ls = allowlist.evaluate(req_ls); //evaluate "ls" request against allowlist
+    Decision d_rm = allowlist.evaluate(req_rm); //evaluate "rm" request against allowlist
+    CHECK_EQ(d_ls.kind, Decision::Kind::Allow); // "ls" should be allowed by the allowlist
+    CHECK_EQ(d_rm.kind, Decision::Kind::Deny); // "rm" should be denied by the allowlist
+    CHECK(!d_ls.reason.empty()); // "ls" decision should have a non-empty reason
+    CHECK(!d_rm.reason.empty()); //"rm" decision should have a non-empty reason
+    ArgumentPatternPolicy arg_pattern({";", "rm -rf"});
+    CommandRequest req_cat{"cat", {"a;", "b"}};
+    CommandRequest req_rm_rf{"rm", {"-rf", "/"}};
+    CommandRequest req_ls2{"ls", {}};
+    Decision d_cat = arg_pattern.evaluate(req_cat);
+    Decision d_rm_rf = arg_pattern.evaluate(req_rm_rf);
+    Decision d_ls2 = arg_pattern.evaluate(req_ls2);
+    CHECK_EQ(d_cat.kind, Decision::Kind::Deny);
+    CHECK_EQ(d_rm_rf.kind, Decision::Kind::Deny);
+    CHECK_EQ(d_ls2.kind, Decision::Kind::Allow);
+    CHECK(!d_cat.reason.empty()); // "cat" decision should have a non-empty reason
+    CHECK(!d_rm_rf.reason.empty()); // "rm -rf" decision should have a non-empty reason
+    CHECK(!d_ls2.reason.empty()); // "ls" decision should have a non-empty reason
+    ConfirmPolicy confirm({"git"});
+    CommandRequest req_git{"git", {}};
+    CommandRequest req_ls3{"ls", {}};
+    Decision d_git = confirm.evaluate(req_git);
+    Decision d_ls3 = confirm.evaluate(req_ls3);
+    CHECK_EQ(d_git.kind, Decision::Kind::Ask);
+    CHECK_EQ(d_ls3.kind, Decision::Kind::Allow);
+    CHECK(!d_git.reason.empty()); // "git" decision should have a non-empty reason
+    CHECK(!d_ls3.reason.empty()); // "ls" decision should have a non-empty reason   
+    //RateLimitPolicy with zero rate should deny any request with policy "ratelimit" and a non-empty reason
+    ManualClock clock{0.0}; //start time 0 seconds
+    RateLimitPolicy zero_rate(0, 10.0, clock); // zero rate, 10 seconds window, using manual clock
+	Decision d8 = zero_rate.evaluate(req_ls); //evaluate the request against the zero rate limit policy
+	CHECK(d8.kind == Decision::Kind::Deny); // should be denied
+	CHECK_EQ(d8.policy, std::string("ratelimit")); //policy should be "ratelimit"
+	CHECK(!d8.reason.empty()); //reason should be non-empty
 }
 
 //pol_nested_chain_and_empty_chain - spec §8 item 5: deny by default and nested chains
@@ -403,6 +435,34 @@ TEST(pol_nested_chain_and_empty_chain) {
     //make an inner chain holding FixedPolicy(Deny, "inner_deny"), add it to an outer chain after a FixedPolicy(Allow)
     //the outer chain should Deny and the policy should be "inner_deny" (the leaf, not "chain")
     //a chain of only Allow policies should Allow with policy "chain"
+    PolicyChain empty_chain; // create an empty policy chain denies by default
+    CHECK_EQ(empty_chain.size(), 0); // should have size 0
+    CommandRequest req_ls{"ls", {}};
+    Decision d_empty = empty_chain.evaluate(req_ls);
+    CHECK(d_empty.kind == Decision::Kind::Deny); // should be denied by default
+    CHECK_EQ(d_empty.policy, std::string("chain")); // policy should be "chain"
+    CHECK(!d_empty.reason.empty()); // reason should be non-empty
+
+    CHECK(!empty_chain.add(nullptr)); // adding nullptr should return false
+    CHECK_EQ(empty_chain.size(), 0); // size should still be 0 after adding nullptr
+
+    auto inner = std::make_shared<PolicyChain>(); // create an inner chain
+    REQUIRE(inner->add(std::make_shared<FixedPolicy>(Decision::Kind::Deny, "inner_deny"))); // add a FixedPolicy(Deny, "inner_deny") to the inner chain
+    PolicyChain outer; // create an outer chain
+    REQUIRE(outer.add(std::make_shared<FixedPolicy>(Decision::Kind::Allow, "outer_allow"))); // add a FixedPolicy(Allow) to the outer chain
+    REQUIRE(outer.add(inner)); // add the inner chain to the outer chain
+    Decision d_outer = outer.evaluate(req_ls);
+    CHECK(d_outer.kind == Decision::Kind::Deny); // outer chain should Deny
+    CHECK_EQ(d_outer.policy, std::string("inner_deny")); // policy should be "inner_deny" (the leaf)
+    CHECK(!d_outer.reason.empty()); // reason should be non-empty
+
+    PolicyChain only_allow; // create a chain with only Allow policies
+    REQUIRE(only_allow.add(std::make_shared<FixedPolicy>(Decision::Kind::Allow, "allow1")));
+    REQUIRE(only_allow.add(std::make_shared<FixedPolicy>(Decision::Kind::Allow, "allow2")));
+    Decision d_allow = only_allow.evaluate(req_ls);
+    CHECK(d_allow.kind == Decision::Kind::Allow); // should Allow
+    CHECK_EQ(d_allow.policy, std::string("chain")); // policy should be "chain"
+    CHECK(!d_allow.reason.empty()); // reason should be non-empty
 }
 
 //graph_chain_cycles_and_missing - spec §8 item 6: chain, diamond, self-loop, three-node cycle, missing requirement

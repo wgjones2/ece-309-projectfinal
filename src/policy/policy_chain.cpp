@@ -5,25 +5,34 @@
 #include <utility>
 
 //add - adds a child policy to the end of the chain, returns false for nullptr
-bool PolicyChain::add(std::unique_ptr<Policy> child) {
-    //if child is nullptr, return false and add nothing
-    //otherwise children_.push_back(std::move(child)) (a unique_ptr can only be moved, not copied)
-    //return true
+bool PolicyChain::add(std::unique_ptr<Policy> child) { 
+    if (child == nullptr) { //if the child is nullptr
+        return false; //returen false which means the child was not added because it is nullptr
+    } //otherwise, the child is valid and will be added to the chain
+    children_.push_back(std::move(child));
+    return true; //return true to indicate the child was successfully added
 }
 
 std::size_t PolicyChain::size() const noexcept { return children_.size(); }
 
 //evaluate - runs the children in order: the first deny stops the chain, otherwise the first ask wins, otherwise allow
 Decision PolicyChain::evaluate(const CommandRequest& req) {
-    //if children_ is empty, return Decision::deny("empty chain denies by default", name())
-    //make a Decision first_ask and a bool found_ask = false
-    //for each child in children_ (use const auto& so the unique_ptr is not copied):
-    // decision = child->evaluate(req)
-    // (a child can be another PolicyChain, its evaluate already returns the leaf's decision, so nothing special is needed)
-    // if decision.kind == Decision::Kind::Deny, return decision right away (later children are not evaluated)
-    // if decision.kind == Decision::Kind::Ask and found_ask is false, first_ask = decision and found_ask = true
-    //after the loop:
-    //(reaching here means no child said deny)
-    // if found_ask is rtue, return first_ask unchanged.
-    // otherwise every child allowed, so return Decision::allow("every policy allowed it", name())
+		return Decision::deny("empty chain denies by default", name());
+	}
+	Decision first_ask; //stores the first Ask decision seen so far
+	bool found_ask = false; //tracks whether any child returned Ask
+	for (const auto& child : children_) { //evaluate children in the order added
+		Decision decision = child->evaluate(req); //nested chains already return the leaf policy's decision
+		if (decision.kind == Decision::Kind::Deny) { //first Deny short-circuits the rest of the chain
+			return decision; //return the Deny decision immediately, short-circuiting the rest of the chain
+		}
+		if (decision.kind == Decision::Kind::Ask && !found_ask) { //keep the first Ask decision unchanged
+			first_ask = decision; //store the first Ask decision
+			found_ask = true; //mark that we have found the first Ask decision
+		}
+	}
+	if (found_ask) { //no child denied, so return the first Ask
+		return first_ask;
+	}
+	return Decision::allow("every policy allowed it", name());
 }
