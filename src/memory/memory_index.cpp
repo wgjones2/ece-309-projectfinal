@@ -1,10 +1,13 @@
 // src/memory/memory_index.cpp — YOU IMPLEMENT. Spec §4.3.
 
 #include "memory/memory_index.h"
+
+#include <utility>
 //Given function setup:
 //~memoryindex - frees every node in the tree
 MemoryIndex::~MemoryIndex() {
     //call clear() (it deletes every node and resets root_ and count_)
+    clear();
 }
 
 //insert - adds a record, returns false and changes nothing if the id is already in the tree
@@ -100,7 +103,7 @@ MemoryIndex::Node* MemoryIndex::remove_node(Node* n, std::uint64_t id, bool* rem
     if (n == nullptr) { //if n is nullptr, the id is not in the tree, *removed stays false
         return nullptr; //so return nullptr to indicate the id was not found
     }
-    if (id < n->red.id) { //if the id is smaller, search the left subtree
+    if (id < n->rec.id) { //if the id is smaller, search the left subtree
         n->left = remove_node(n->left, id, removed); //update the left child after removal
         return n;
     }

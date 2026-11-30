@@ -38,8 +38,13 @@
 #include "util/lru_cache.h"
 #include "util/min_heap.h"
 
+#include <algorithm>
+#include <chrono>
 #include <cstdint>
+#include <iostream>
 #include <memory>
+#include <numeric>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
@@ -244,43 +249,43 @@ TEST(heap_top_k_matches_sort_and_timing) {
 
 //lru_get_refreshes_and_put_updates - spec §8 item 2: recency, update in place, and stats
 TEST(lru_get_refreshes_and_put_updates) {
-    LRUCache<std::string, std::string> cache(3); //make a cache of capacity 3
+    LruCache<std::string, std::string> cache(3); //make a cache of capacity 3
     cache.put("a", "value_a");
     cache.put("b", "value_b");
     cache.put("c", "value_c");
 
-    const int* value_a = cache.get("a"); //get "a" to make it most recent
+    const std::string* value_a = cache.get("a"); //get "a" to make it most recent
     CHECK_EQ(value_a != nullptr, true); //check that "a" was found
     CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"a", "c", "b"})); //check MRU order after access
 
     cache.put("b", "21"); //update the value of "b" to 21
     CHECK_EQ(cache.stats().evictions, std::size_t{0});
 	CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"b", "a", "c"}));
-	const int* hit_b = cache.get("b"); //verify the updated value was stored
+	const std::string* hit_b = cache.get("b"); //verify the updated value was stored
 	REQUIRE(hit_b != nullptr);
-	CHECK_EQ(*hit_b, 21);
-    CHECK_EQ(cache.evictions(), 0); //no evictions should have occurred
-    const int* value_zzz = cache.get("zzz"); //get a missing key
+	CHECK_EQ(*hit_b, std::string("21"));
+    CHECK_EQ(cache.stats().evictions, std::size_t{0}); //no evictions should have occurred
+    const std::string* value_zzz = cache.get("zzz"); //get a missing key
     CHECK_EQ(value_zzz == nullptr, true); //should return nullptr
     auto stats = cache.stats();
-    CHECK_EQ(stats.hits, 2); // "a" and "b" were hits
-    CHECK_EQ(stats.misses, 1); // "zzz" was a miss
-    CHECK_EQ(stats.evictions, 0); //no evictions occurred
+    CHECK_EQ(stats.hits, std::size_t{2}); // "a" and "b" were hits
+    CHECK_EQ(stats.misses, std::size_t{1}); // "zzz" was a miss
+    CHECK_EQ(stats.evictions, std::size_t{0}); //no evictions occurred
 }
 
 //lru_capacity_zero_and_one - spec §8 item 2: the two smallest capacities
 TEST(lru_capacity_zero_and_one) {
     //capacity 0: put a key, check size() is 0, contains is false, get returns nullptr
-    LRUCache<std::string, std::string> cache_zero(0); //capacity 0 cache
+    LruCache<std::string, std::string> cache_zero(0); //capacity 0 cache
     cache_zero.put("a", "value_a_test0"); //attempt to put a key in a capacity 0 cache
-    CHECK_EQ(cache_zero.size(), 0); //size should remain 0 for capacity 0 cache
+    CHECK_EQ(cache_zero.size(), std::size_t{0}); //size should remain 0 for capacity 0 cache
     CHECK_EQ(cache_zero.contains("a"), false); //key "a" should not be contained
-    CHECK_EQ(cache_zero.get("a"), nullptr); //getting "a" should return nullptr
+    CHECK(cache_zero.get("a") == nullptr); //getting "a" should return nullptr
     //capacity 1: put "a" then "b", check only "b" is left and evictions is 1
-    LRUCache<std::string, std::string> cache_one(1); //capacity 1 cache
+    LruCache<std::string, std::string> cache_one(1); //capacity 1 cache
     cache_one.put("a", "value_a_test1"); //put "a" in the cache
     cache_one.put("b", "value_b_test1"); //put "b" which should evict "a"
-    CHECK_EQ(cache_one.size(), 1); //size should be 1
+    CHECK_EQ(cache_one.size(), std::size_t{1}); //size should be 1
     CHECK_EQ(cache_one.contains("a"), false); //"a" should have been evicted
     CHECK_EQ(cache_one.contains("b"), true); //"b"should be present
     CHECK_EQ(cache_one.keys_mru_to_lru(), (std::vector<std::string>{"b"}));
@@ -294,7 +299,7 @@ TEST(lru_erase_head_middle_tail) {
     //erase the head ("e"), check keys_mru_to_lru() is {"d", "b", "a"}
     //erase the tail ("a"), check keys_mru_to_lru() is {"d", "b"}
     //erase a missing key should return false, and evictions should still be 0
-    LRUCache<std::string, std::string> cache(5); //capacity 5 cache
+    LruCache<std::string, std::string> cache(5); //capacity 5 cache
     cache.put("a", "value_a");
     cache.put("b", "value_b");
     cache.put("c", "value_c");
@@ -350,7 +355,7 @@ TEST(bst_in_order_and_hand_drawn_height) {
     std::vector<std::uint64_t> ids;
     small.for_each_in_order([&](const MemoryRecord& r) { ids.push_back(r.id); });
     CHECK_EQ(ids, (std::vector<std::uint64_t>{20, 30, 50, 70}));
-    CHECK_EQ(small.height(), 3);
+    CHECK_EQ(small.height(), std::size_t{3});
 
     MemoryIndex sequential; //create a sequential tree for testing height
     for (std::uint64_t v = 1; v <= 1000; ++v) {
@@ -384,7 +389,7 @@ TEST(ctx_protected_items_and_over_budget) {
 		{Role::Assistant, 10, false}, //3 unprotected
 		{Role::User, 15, false},      //4 protected (recent)
 		{Role::Assistant, 15, false}  //5 protected (recent)
-    } 
+    };
     //vector now holds context items for testing protected items and over budget scenarios
 
     ContextPlan tight = select_context(items, 30, 2); //budget too small even for protected items (total protected = 65)

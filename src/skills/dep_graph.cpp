@@ -47,6 +47,8 @@ bool DepGraph::order_from(const std::string& root, std::vector<std::string>* out
     //make an empty vector<string> path (the gray nodes on the current dfs path, in order)
     //clear *out
     //(color and path are local variables, made fresh for every order_from call, then passed into dfs)
+    std::unordered_map<std::string, int> color; //placeholder
+    std::vector<std::string> path; //placeholder
     return dfs(root, color, path, out, error);
 }
 
@@ -91,5 +93,6 @@ std::vector<std::string> DepGraph::dependents(const std::string& name) const {
     //  std::sort(next_level) so names at the same distance are alphabetical
     //  push_back every name in next_level onto result (closer levels are always added first)
     //  current_level = next_level
+    std::vector<std::string> result; //placeholder
     return result;
 }

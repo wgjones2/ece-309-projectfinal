@@ -51,5 +51,6 @@ std::vector<std::size_t> SkillIndex::search(std::string_view query, std::size_t 
     //copy every (score, doc_id) pair out of the map into a vector<std::pair<size_t, size_t>> pairs
     //best = top_k(pairs, k, WorseScore()) (best first, no sorting)
     //make a result vector and push_back the doc_id (.second) of each pair in best
+    std::vector<std::size_t> result; //placeholder
     return result;
 }
