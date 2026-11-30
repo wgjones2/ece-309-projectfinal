@@ -7,92 +7,140 @@
 
 //add_node - adds a node with no requirements and returns false if it already exists
 bool DepGraph::add_node(const std::string& name) {
-    //if requires_.count(name) > 0, return false
-    //otherwise requires_[name] = an empty vector, and return true
-    //(having a key in requires_ is what makes a name a node, so has_node and node_count just check requires_)
+    if (requires_.count(name) > 0) { //if the node already exists
+        return false; //return false meaning the node already exists
+    }
+    //create an empty requirement list for the new node
+    requires_[name] = std::vector<std::string>(); //initialize with an empty vector
+    return true;
 }
 
 //add_edge - records that from requires to, returns false if from is not a node or the edge already exists
 bool DepGraph::add_edge(const std::string& from, const std::string& to) {
-    //look up from with requires_.find(from)
-    //if it is requires_.end(), return false (from is not a node)
-    //walk through from's requirement list, if to is already in it, return false (the edge already exists)
-    //otherwise push_back to ontro from's list and return true
-    //(to does not have to be a node, order_from reports it as missing later)
+    auto it = requires_.find(from); //create an iterator to look up 'from' in the requires_ map
+    if (it == requires_.end()) { //from is not a node
+        return false; //false means 'from' is not a node
+    }
+    for (const std::string& req : it->second) {
+        if (req == to) { //edge already exists
+            return false; //false means the edge already exists
+        }
+    }
+    it->second.push_back(to); //add the edge
+    //the code doesn't distinguish failure types
+    return true; //true means the edge was successfully added
 }
 
 //has_node - true if name is a node
 bool DepGraph::has_node(const std::string& name) const {
-    //return requires_.count(name) > 0
+    return requires_.count(name) > 0; //true if the node exists, false otherwise
 }
 
 //node_count - number of nodes
 std::size_t DepGraph::node_count() const noexcept {
-    //return requires_.size()
+    return requires_.size(); //number of nodes in the graph
 }
 
 //requirements - the direct requirements of name, or an empty list for an unknown name
 const std::vector<std::string>& DepGraph::requirements(const std::string& name) const {
-    //make a function-local static const empty vector (it lives for the whole program, so returning a reference to it is safe)
-    //look up name with requires_.find(name) (requires_[name] does not compile in a const function)
-    //if it is found, return the stored list
-    //otherwise return the empty vector
+    static const std::vector<std::string> empty; //function-local static empty vector
+    auto it = requires_.find(name); //look up name in the requires_ map
+    if (it != requires_.end()) { //found
+        return it->second; //return the stored list
+    }
+    return empty; //not found, return the empty vector
 }
 
 //order_from - the load order for root (dependencies first, root last), or an error message
 bool DepGraph::order_from(const std::string& root, std::vector<std::string>* out,
                           std::string* error) const {
-    //if root is not a node, set *error = "unknown: " + root and return false
-    //make an empty unordered_map<string, int> color (a name that is not in the map counts as white)
-    //make an empty vector<string> path (the gray nodes on the current dfs path, in order)
-    //clear *out
-    //(color and path are local variables, made fresh for every order_from call, then passed into dfs)
-    std::unordered_map<std::string, int> color; //placeholder
-    std::vector<std::string> path; //placeholder
-    return dfs(root, color, path, out, error);
+    if (!has_node(root)) { //check if root is a valid node
+        if (error) {
+            *error = "unknown: " + root; //set the error message
+        } //set the error message if error pointer is provided
+        return false; //cannot order from an unknown node
+    }
+    std::unordered_map<std::string, int> color; //placeholder for node colors (white=0, gray=1, black=2)
+    std::vector<std::string> path; //placeholder for the current DFS path
+    return dfs(root, color, path, out, error); //return the result of the DFS starting from root
 }
 
 //dfs - visits node's requirements depth first, then adds node to *out once it is finished
 bool DepGraph::dfs(const std::string& node, std::unordered_map<std::string, int>& color,
                    std::vector<std::string>& path, std::vector<std::string>* out,
                    std::string* error) const {
-    //color[node] = 1 (gray) and path.push_back(node)
-    //for each requirement x of node, in the order the edges were added:
-    // check 1: if x is not a node, set *error = "missing: " + x + " (required by " + node + ")" and return false
-    // check 2: if x is gray, this is a cycle:
-    //  find the position of x in path
-    //  message = "cycle: " plus every name in path from x to the end, joined by " -> ", then " -> " and x
-    //  set *error = message and return false
-    //  (path only holds gray nodes, so a finished node like b in a>b, a>c, c>a never shows up in the message)
-    // check 3: if x is white, call dfs(x, color, path, out, error), and if it returns false, return false (the error is already set)
-    // check 4: if x is black, skip it (it is already finished, reaching it again is not a cycle)
-    //color[node] = 2 (black) and path.pop_back()
-    //(node is always the last name on path here, every deeper call already popped itself off)
-    //out->push_back(node) (post-order: after everything it requires)
-    //return true
+    color[node] = 1; //mark node as gray meaning it is currently being visited in the DFS path
+    path.push_back(node); //add the current node to the DFS path for cycle path
+    const std::vector<std::string>& requirements = requires(node); //get the list of requirements for the current node
+    for (std::size_t i =0; i < requirements.size(); ++i) { //go through all requirements of the current node
+        const std::string& x = requirements[i]; //current requirement
+        if (!has_node(x)) { //check 1: if x is not a node
+            if (error) {
+                *error = "missing: " + x + " (required by " + node + ")";
+            }
+            return false;
+        }
+        if (color[x] == 1) { //check 2: if x is gray, this is a cycle
+            if (error) { //if error pointer is provided, set the cycle message
+                auto it = std::find(path.begin(), path.end(), x);
+                std::string message = "cycle: "; //start the cycle message with "cycle: "
+                for (; it != path.end(); ++it) { //for each node in the path from x to the end
+                    if (it != std::find(path.begin(), path.end(), x)) message += " -> "; //add arrow between nodes, but not before the first one
+                    message += *it; //append the node to the message
+                }
+                message += " -> " + x; //complete the cycle message by appending the starting node at the end
+                *error = message;
+            }
+            return false; //false means there was an error (missing node or cycle)
+        }
+        if (color[x] == 0) { //check 3: if x is white
+            if (!dfs(x, color, path, out, error)) {
+                return false;
+            }
+        }
+        //check 4: if x is black, skip it
+    }
+    color[node] = 2; //color[node] = 2 (black)
+    path.pop_back(); //path.pop_back()
+    out->push_back(node); //out->push_back(node) (post-order: after everything it requires)
     return true;
 }
 
 //dependents - every skill that needs name directly or indirectly, nearest first, then alphabetical
 std::vector<std::string> DepGraph::dependents(const std::string& name) const {
     //step 1 (design choice, see dep_graph.h): rebuild the reversed edges from scratch
-    // make an unordered_map<string, vector<string>> required_by
-    // for each node and its requirement list in requires_:
-    //  for each requirement r in the list, required_by[r].push_back(node) (node needs r, so node depends on r)
+    // this is for simplicity but is less efficient than maintaining a separate reversed graph all the time
+    std::unordered_map<std::string, std::vector<std::string>> required_by;
+	for (const auto& entry : requires_) {//for each node and its requirement list
+		const std::string& node = entry.first; //skill that has requirements
+		const std::vector<std::string>& reqs = entry.second;
+		for (std::size_t i = 0; i < reqs.size(); ++i) {
+			required_by[reqs[i]].push_back(node); //node depends on reqs[i]
+		}
+	}
     //step 2: breadth first search one level at a time
-    // make an unordered_set<string> seen, and insert name first (so a cycle cannot add name to the result)
-    // (seen also stops a cycle from looping forever, each skill is added to result at most once)
-    // (current_level holds every skill at distance d, next_level is built from it and holds distance d + 1)
-    // current_level = a vector holding just name
-    // make an empty result vector
-    // while current_level is not empty:
-    //  make an empty next_level vector
-    //  for each skill in current_level:
-    //    look up the skill in required_by with find (it may have no dependents at all)
-    //    for each dependent d, if d is not in seen, insert d into seen and push_back d onto next_level
-    //  std::sort(next_level) so names at the same distance are alphabetical
-    //  push_back every name in next_level onto result (closer levels are always added first)
-    //  current_level = next_level
-    std::vector<std::string> result; //placeholder
+    std::unordered_set<std::string> seen; //create a variable to track seen skills
+    seen.insert(name); //mark the starting skill as seen to avoid cycles
+    std::vector<std::string> current_level = {name}; //initialize the current level with the starting skill
+    std::vector<std::string> result; //initialize the result vector to store skills in BFS order
+    //BFS loop;
+    while (!current_level.empty()) { //while the current level is not empty
+        std::vector<std::string> next_level; //initialize the next level vector
+        for (const auto& skill : current_level) { //for each skill in the current level
+            auto it = required_by.find(skill); //look up the skill in required_by
+            if (it != required_by.end()) {
+                for (const auto& d : it->second) { //for each dependent of the skill
+                    if (seen.find(d) == seen.end()) { //if the dependent has not been seen
+                        seen.insert(d); //mark it as seen
+                        next_level.push_back(d); //add it to the next level
+                    }
+                }
+            }
+        }
+        std::sort(next_level.begin(), next_level.end()); //sort the next level alphabetically
+        result.insert(result.end(), next_level.begin(), next_level.end()); //add the next level to the result
+        current_level = next_level; //move to the next level
+    }
     return result;
+    //return the result vector containing skills in BFS order
 }

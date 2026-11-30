@@ -12,18 +12,25 @@ namespace {
 struct WorseScore {
     bool operator()(const std::pair<std::size_t, std::size_t>& a,
                     const std::pair<std::size_t, std::size_t>& b) const {
-        //if a.first < b.first, return true (a has the lower score)
-        //if a.first== b.first, return a.second > b.second (the larger doc_id loses the tie)
-        //otherwise return false
-        //(top_k keeps the items that are not worse, so this must answer "is a worse", the opposite of a std::sort order)
+        if (a.first < b.first) { //a has a lower score, so it is worse
+            return true;
+        }
+        if (a.first == b.first) { //scores are equal, compare doc_id (larger doc_id is worse)
+            return (a.second > b.second);
+        }
+        if (a.first > b.first) { //a has a higher score, so it is not worse
+            return false;
+        }//otherwise, return false
+        return false;
     }
 };
 }
 
 //add - adds doc_id to the posting list of every distinct word in text
 void SkillIndex::add(std::size_t doc_id, std::string_view text) {
-    //for each word in unique_tokens(text) (unique, so a repeated word only posts doc_id once):
-    // postings_[word].push_back(doc_id) (using [] is fine here, it creates the list the first time a word is seen)
+    for (const auto& word : util::unique_tokens(text)) { //for each word in unique_tokens(text) (unique, so a repeated word only posts doc_id once)
+        postings_[std::string(word)].push_back(doc_id); //create or append to the posting list for this word
+}
 }
 
 //postings - the posting list for a word, or nullptr if no document has it
