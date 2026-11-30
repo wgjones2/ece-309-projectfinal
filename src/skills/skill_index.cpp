@@ -28,7 +28,7 @@ struct WorseScore {
 
 //add - adds doc_id to the posting list of every distinct word in text
 void SkillIndex::add(std::size_t doc_id, std::string_view text) {
-    for (const auto& word : util::unique_tokens(text)) { //for each word in unique_tokens(text) (unique, so a repeated word only posts doc_id once)
+    for (const auto& word : unique_tokens(text)) { //for each word in unique_tokens(text) (unique, so a repeated word only posts doc_id once)
         postings_[std::string(word)].push_back(doc_id); //create or append to the posting list for this word
 }
 }
@@ -53,9 +53,9 @@ std::vector<std::size_t> SkillIndex::search(std::string_view query, std::size_t 
         return {}; //return an empty vector
     }
     
-    unordered_map<size_t, size_t> score; //doc_id -> how many distinct query words it contains
+    std::unordered_map<std::size_t, std::size_t> score; //doc_id -> how many distinct query words it contains
 
-    for (const auto& word : util::unique_tokens(query)) { //go through each distinct query word
+    for (const auto& word : unique_tokens(query)) { //go through each distinct query word
         const auto* list = postings(word); //get the posting list for this word
         if (list == nullptr) { //no documents contain this word
             continue; //skip it

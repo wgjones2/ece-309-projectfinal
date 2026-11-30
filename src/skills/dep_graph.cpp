@@ -62,6 +62,7 @@ bool DepGraph::order_from(const std::string& root, std::vector<std::string>* out
     }
     std::unordered_map<std::string, int> color; //placeholder for node colors (white=0, gray=1, black=2)
     std::vector<std::string> path; //placeholder for the current DFS path
+    out->clear();
     return dfs(root, color, path, out, error); //return the result of the DFS starting from root
 }
 
@@ -71,7 +72,7 @@ bool DepGraph::dfs(const std::string& node, std::unordered_map<std::string, int>
                    std::string* error) const {
     color[node] = 1; //mark node as gray meaning it is currently being visited in the DFS path
     path.push_back(node); //add the current node to the DFS path for cycle path
-    const std::vector<std::string>& requirements = requires(node); //get the list of requirements for the current node
+    const std::vector<std::string>& requirements = this->requirements(node); //get the list of requirements for the current node
     for (std::size_t i =0; i < requirements.size(); ++i) { //go through all requirements of the current node
         const std::string& x = requirements[i]; //current requirement
         if (!has_node(x)) { //check 1: if x is not a node
