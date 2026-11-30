@@ -54,9 +54,9 @@ ConfirmPolicy::ConfirmPolicy(const std::vector<std::string>& programs) {
 //evaluate - ask if the program is on the list, otherwise allow
 Decision ConfirmPolicy::evaluate(const CommandRequest& req) {
     if (programs_.count(req.program) > 0) { //check if the program is in the set of programs that need confirmation
-        return Decision::ask("'" + req.program() + "' needs confirmation", name());
+        return Decision::ask("'" + req.program + "' needs confirmation", name()); //ask for confirmation when listed
     }
-    return Decision::allow("'" + req.program() + "' does not need confirmation", name());
+    return Decision::allow("'" + req.program + "' does not need confirmation", name()); //allow programs not on the confirm list
 }
 
 

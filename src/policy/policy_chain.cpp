@@ -7,9 +7,9 @@
 //add - adds a child policy to the end of the chain, returns false for nullptr
 bool PolicyChain::add(std::unique_ptr<Policy> child) { 
     if (child == nullptr) { //if the child is nullptr
-        return false; //returen false which means the child was not added because it is nullptr
+        return false; //return false which means the child was not added because it is nullptr
     } //otherwise, the child is valid and will be added to the chain
-    children_.push_back(std::move(child));
+    children_.push_back(std::move(child)); //move the child pointer onto the end of the chain
     return true; //return true to indicate the child was successfully added
 }
 
@@ -17,6 +17,7 @@ std::size_t PolicyChain::size() const noexcept { return children_.size(); }
 
 //evaluate - runs the children in order: the first deny stops the chain, otherwise the first ask wins, otherwise allow
 Decision PolicyChain::evaluate(const CommandRequest& req) {
+	if (children_.empty()) { //empty chain denies by default
 		return Decision::deny("empty chain denies by default", name());
 	}
 	Decision first_ask; //stores the first Ask decision seen so far
