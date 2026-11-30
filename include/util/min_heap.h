@@ -34,7 +34,7 @@ public:
     //push - adds a value to the heap O(log(n))
     void push(T value) {
         data_.push_back(std::move(value)); //add the value to the end without copying
-        sift_up(data_.size() - 1); //move the new element up into thre correct place
+        sift_up(data_.size() - 1); //move the new element up into the correct place
     }
 
     //top - returns the smallest element without removing it, O(1)
@@ -53,15 +53,15 @@ public:
         }
         //else: not empty
         T result = std::move(data_[0]); //save the root before replacing it
-        if (data_.size() == 1) { //if there is only one element, just pop it and return the result
-            data_.pop_back();
-            return result;
+        if (data_.size() == 1) { //if there is only one element
+            data_.pop_back(); //just pop it
+            return result; //and return the saved root
         }
         //else more than one:
-        data_[0] = std::move(data_.back()); //move the last elemeent to the root
+        data_[0] = std::move(data_.back()); //move the last element to the root
         data_.pop_back(); //pop the last element
         sift_down(0); //move the new root down to the correct place
-        return result;
+        return result; //return the saved root (the old smallest)
     }
 
     //size - returns the number of elements in the heap, O(1)
@@ -95,14 +95,14 @@ private:
         while (true) {
             std::size_t left = 2 * i + 1; //index of the left child of i
             std::size_t right = 2 * i + 2; //index of the right child of i
-            if (left >= data_.size()) {
+            if (left >= data_.size()) { //if the left child does not exist
                 break; // i has no children
             }
-            //determine which smaller
+            //determine which child is smaller
             std::size_t smaller = left; //first assume the left is smaller
-            //if the right child exists AND is actually smaller than the left, update smaller to be the right child
+            //if the right child exists AND is actually smaller than the left
             if (right < data_.size() && less_(data_[right], data_[left])) {
-                smaller = right;
+                smaller = right; //update smaller to be the right child
             }
             //if the smaller child is smaller than current
             if (less_(data_[smaller], data_[i])) {

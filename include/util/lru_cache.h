@@ -58,7 +58,7 @@ public:
             ++stats_.misses; //increment miss count
             return nullptr; //return nullptr which means the key was not found in the cache
         }
-        Node* node = it->second; //get the poitner to the cached node
+        Node* node = it->second; //get the pointer to the cached node
         unlink(node); //remove the node from its current position in the list
         push_front(node); //move the node to the front (most recently used)
         ++stats_.hits; //increment hit count
@@ -67,12 +67,12 @@ public:
 
     //put - adds or updates a key, evicting the least recently used entry if the cache is full
     void put(const Key& key, Value value) {
-        if (capacity_ == 0) {
-            return; //if capacity_ is 0 then do nothing and return
+        if (capacity_ == 0) { //if capacity_ is 0
+            return; //then do nothing and return (it never stores anything)
         }
         auto it = map_.find(key); //look the key up with map_.find(key)
         if (it != map_.end()) { //if the key is already there
-            Node* node = it->second;
+            Node* node = it->second; //get the pointer to the cached node
             node->value = std::move(value); //replace node->value with the new value
             unlink(node); //unlink the node from its current position
             push_front(node); //and push to the front

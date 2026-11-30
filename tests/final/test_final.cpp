@@ -206,16 +206,13 @@ TEST(heap_empty_throws_and_top_k_edges) {
     //make an empty MinHeap<int>
     MinHeap<int> h;
     // and check that top() and pop() throw std::out_of_range
-    CHECK_THROWS(h.top(), std::out_of_range);
-    CHECK_THROWS(h.pop(), std::out_of_range);
+    CHECK_THROWS(h.top(), std::out_of_range); //top() on an empty heap throws
+    CHECK_THROWS(h.pop(), std::out_of_range); //pop() on an empty heap throws
 
-    //top_k({5, 1, 9, 3, 7}, 0) should be empty
-    //top_k({5, 1, 9, 3, 7}, 10) (k bigger than n) should be {9, 7, 5, 3, 1}
-    //top_k({5, 1, 9, 3, 7}, 2) should be {9, 7} (the spec example)
-    std::vector<int> data = {5, 1, 9, 3, 7};
-    CHECK_EQ(top_k(data, 0), (std::vector<int>{}));
-    CHECK_EQ(top_k(data, 10), (std::vector<int>{9, 7, 5, 3, 1}));
-    CHECK_EQ(top_k(data, 2), (std::vector<int>{9, 7}));
+    std::vector<int> data = {5, 1, 9, 3, 7}; //the spec example input
+    CHECK_EQ(top_k(data, 0), (std::vector<int>{})); //k = 0 should be empty
+    CHECK_EQ(top_k(data, 10), (std::vector<int>{9, 7, 5, 3, 1})); //k bigger than n gives every item, largest first
+    CHECK_EQ(top_k(data, 2), (std::vector<int>{9, 7})); //the spec example
 }
 
 //heap_top_k_matches_sort_and_timing - spec §8 item 1: agrees with a full sort, and print both times
@@ -230,44 +227,44 @@ TEST(heap_top_k_matches_sort_and_timing) {
     auto start = std::chrono::steady_clock::now(); //start timing top_k
     auto topk_result = top_k(data, 10);// call top_k with k=10
     auto end = std::chrono::steady_clock::now(); //end timing top_k
-    double topk_time = std::chrono::duration<double, std::milli>(end - start).count();
+    double topk_time = std::chrono::duration<double, std::milli>(end - start).count(); //top_k time in milliseconds
 
     //time std::sort on a copy of the data
     auto data_copy = data; // make a copy of the data to sort
     start = std::chrono::steady_clock::now(); //start timing sort
-    std::sort(data_copy.begin(), data_copy.end(), std::greater<int>());
-    std::vector<int> sorted_top10(data_copy.begin(), data_copy.begin() + 10);
+    std::sort(data_copy.begin(), data_copy.end(), std::greater<int>()); //sort largest first
+    std::vector<int> sorted_top10(data_copy.begin(), data_copy.begin() + 10); //keep the first 10
     end = std::chrono::steady_clock::now(); //end timing sort
-    double sort_time = std::chrono::duration<double, std::milli>(end - start).count();
+    double sort_time = std::chrono::duration<double, std::milli>(end - start).count(); //sort time in milliseconds
 
     //check that the top_k result matches the sorted top 10
     CHECK_EQ(topk_result, sorted_top10);
     //print both times in milliseconds with std::cout (these numbers go in the design log)
-    std::cout << "top_k time: " << topk_time << " ms\n";
-    std::cout << "sort time: " << sort_time << " ms\n";
+    std::cout << "top_k time: " << topk_time << " ms\n"; //print the top_k time
+    std::cout << "sort time: " << sort_time << " ms\n"; //print the sort time
 }
 
 //lru_get_refreshes_and_put_updates - spec §8 item 2: recency, update in place, and stats
 TEST(lru_get_refreshes_and_put_updates) {
     LruCache<std::string, std::string> cache(3); //make a cache of capacity 3
-    cache.put("a", "value_a");
+    cache.put("a", "value_a"); //fill the cache to capacity
     cache.put("b", "value_b");
-    cache.put("c", "value_c");
+    cache.put("c", "value_c"); //list is now c b a
 
     const std::string* value_a = cache.get("a"); //get "a" to make it most recent
     CHECK_EQ(value_a != nullptr, true); //check that "a" was found
     CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"a", "c", "b"})); //check MRU order after access
 
     cache.put("b", "21"); //update the value of "b" to 21
-    CHECK_EQ(cache.stats().evictions, std::size_t{0});
-	CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"b", "a", "c"}));
+    CHECK_EQ(cache.stats().evictions, std::size_t{0}); //updating an existing key does not evict
+	CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"b", "a", "c"})); //"b" moved to the front
 	const std::string* hit_b = cache.get("b"); //verify the updated value was stored
-	REQUIRE(hit_b != nullptr);
-	CHECK_EQ(*hit_b, std::string("21"));
+	REQUIRE(hit_b != nullptr); //"b" must still be cached
+	CHECK_EQ(*hit_b, std::string("21")); //the value was replaced
     CHECK_EQ(cache.stats().evictions, std::size_t{0}); //no evictions should have occurred
     const std::string* value_zzz = cache.get("zzz"); //get a missing key
     CHECK_EQ(value_zzz == nullptr, true); //should return nullptr
-    auto stats = cache.stats();
+    auto stats = cache.stats(); //get the hit, miss and eviction counts
     CHECK_EQ(stats.hits, std::size_t{2}); // "a" and "b" were hits
     CHECK_EQ(stats.misses, std::size_t{1}); // "zzz" was a miss
     CHECK_EQ(stats.evictions, std::size_t{0}); //no evictions occurred
@@ -275,114 +272,100 @@ TEST(lru_get_refreshes_and_put_updates) {
 
 //lru_capacity_zero_and_one - spec §8 item 2: the two smallest capacities
 TEST(lru_capacity_zero_and_one) {
-    //capacity 0: put a key, check size() is 0, contains is false, get returns nullptr
+    //capacity 0 case:
     LruCache<std::string, std::string> cache_zero(0); //capacity 0 cache
     cache_zero.put("a", "value_a_test0"); //attempt to put a key in a capacity 0 cache
     CHECK_EQ(cache_zero.size(), std::size_t{0}); //size should remain 0 for capacity 0 cache
     CHECK_EQ(cache_zero.contains("a"), false); //key "a" should not be contained
     CHECK(cache_zero.get("a") == nullptr); //getting "a" should return nullptr
-    //capacity 1: put "a" then "b", check only "b" is left and evictions is 1
+    //capacity 1 case:
     LruCache<std::string, std::string> cache_one(1); //capacity 1 cache
     cache_one.put("a", "value_a_test1"); //put "a" in the cache
     cache_one.put("b", "value_b_test1"); //put "b" which should evict "a"
     CHECK_EQ(cache_one.size(), std::size_t{1}); //size should be 1
     CHECK_EQ(cache_one.contains("a"), false); //"a" should have been evicted
-    CHECK_EQ(cache_one.contains("b"), true); //"b"should be present
-    CHECK_EQ(cache_one.keys_mru_to_lru(), (std::vector<std::string>{"b"}));
-	CHECK_EQ(cache_one.stats().evictions, std::size_t{1});
+    CHECK_EQ(cache_one.contains("b"), true); //"b" should be present
+    CHECK_EQ(cache_one.keys_mru_to_lru(), (std::vector<std::string>{"b"})); //only "b" is left
+	CHECK_EQ(cache_one.stats().evictions, std::size_t{1}); //exactly one eviction
 }
 
 //lru_erase_head_middle_tail - spec §8 item 2: erase from every position in the list
 TEST(lru_erase_head_middle_tail) {
-    //make a cache of capacity 5 and put "a" through "e" (list is e d c b a)
-    //erase the middle ("c"), check keys_mru_to_lru() is {"e", "d", "b", "a"}
-    //erase the head ("e"), check keys_mru_to_lru() is {"d", "b", "a"}
-    //erase the tail ("a"), check keys_mru_to_lru() is {"d", "b"}
-    //erase a missing key should return false, and evictions should still be 0
     LruCache<std::string, std::string> cache(5); //capacity 5 cache
-    cache.put("a", "value_a");
+    cache.put("a", "value_a"); //put "a" through "e"
     cache.put("b", "value_b");
     cache.put("c", "value_c");
     cache.put("d", "value_d");
     cache.put("e", "value_e");
-    CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"e", "d", "c", "b", "a"}));
+    CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"e", "d", "c", "b", "a"})); //newest first
     CHECK_EQ(cache.erase("c"), true); //erase middle
-    CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"e", "d", "b", "a"}));
+    CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"e", "d", "b", "a"})); //"c" is gone, neighbors relinked
     CHECK_EQ(cache.erase("e"), true); //erase head
-    CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"d", "b", "a"}));
+    CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"d", "b", "a"})); //head_ moved to "d"
     CHECK_EQ(cache.erase("a"), true); //erase tail
-    CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"d", "b"}));
+    CHECK_EQ(cache.keys_mru_to_lru(), (std::vector<std::string>{"d", "b"})); //tail_ moved to "b"
     CHECK_EQ(cache.erase("z"), false); //erase missing key
     CHECK_EQ(cache.stats().evictions, std::size_t{0}); //no evictions should have occurred
 }
 
 //bst_remove_leaf_one_child_root - spec §8 item 3: the other removal cases, the root, and duplicates
 TEST(bst_remove_leaf_one_child_root) {
-    MemoryIndex bst;
-    std::vector<std::uint64_t> values{50, 30, 70, 20, 40, 60, 80};
+    MemoryIndex bst; //empty tree
+    std::vector<std::uint64_t> values{50, 30, 70, 20, 40, 60, 80}; //a full tree of height 3 with 50 as the root
     for (std::uint64_t v : values) {
         //insert 50, 30, 70, 20, 40, 60, 80
         REQUIRE(bst.insert(MemoryRecord{v, "m" + std::to_string(v)}));
     }
-    CHECK_EQ(bst.size(), std::size_t{7});
+    CHECK_EQ(bst.size(), std::size_t{7}); //all 7 inserted
     CHECK_EQ(bst.insert(MemoryRecord{50, "duplicate"}), false); //duplicate insert should return false
     CHECK_EQ(bst.size(), std::size_t{7}); //size should remain 7
 
     CHECK_EQ(bst.remove(20), true); //remove leaf
-    CHECK_EQ(bst.size(), std::size_t{6});
-    CHECK_EQ(bst.remove(30), true); //remove node with one child
-    CHECK_EQ(bst.size(), std::size_t{5});
-    CHECK_EQ(bst.remove(50), true); //remove root with two children
-    CHECK_EQ(bst.size(), std::size_t{4});
+    CHECK_EQ(bst.size(), std::size_t{6}); //one fewer
+    CHECK_EQ(bst.remove(30), true); //remove node with one child (30 only has 40 left)
+    CHECK_EQ(bst.size(), std::size_t{5}); //one fewer
+    CHECK_EQ(bst.remove(50), true); //remove root with two children (successor 60 takes its place)
+    CHECK_EQ(bst.size(), std::size_t{4}); //one fewer
 
-    std::vector<std::uint64_t> in_order;
-    bst.for_each_in_order([&](const MemoryRecord& r) { in_order.push_back(r.id); });
-    CHECK_EQ(in_order, (std::vector<std::uint64_t>{40, 60, 70, 80}));
+    std::vector<std::uint64_t> in_order; //ids collected in order
+    bst.for_each_in_order([&](const MemoryRecord& r) { in_order.push_back(r.id); }); //walk the tree smallest id first
+    CHECK_EQ(in_order, (std::vector<std::uint64_t>{40, 60, 70, 80})); //the remaining ids, still sorted
     CHECK(bst.find(50) == nullptr); //root should be gone
     CHECK_EQ(bst.remove(999), false); //remove missing id should return false
 }
 
 //bst_in_order_and_hand_drawn_height - spec §8 item 3: sorted in-order, a known height, and print two heights
 TEST(bst_in_order_and_hand_drawn_height) {
-    //insert ids in a mixed order, check for_each_in_order gives them sorted
-    //draw a small tree by hand (for example 50, 30, 70, 20 has height 3) and CHECK_EQ its height()
-    //insert ids 1 to 1000 in order into a new tree, print height() (should be 1000)
-    //insert ids 1 to 1000 shuffled (std::shuffle with a fixed seed) into another tree, print height() (much smaller)
     MemoryIndex small; //create a small tree for testing in-order and height
-    for (std::uint64_t v : {50, 30, 70, 20}) {
+    for (std::uint64_t v : {50, 30, 70, 20}) { //insert ids in a mixed order
         REQUIRE(small.insert(MemoryRecord{v, "m" + std::to_string(v)}));
     }
-    std::vector<std::uint64_t> ids;
-    small.for_each_in_order([&](const MemoryRecord& r) { ids.push_back(r.id); });
-    CHECK_EQ(ids, (std::vector<std::uint64_t>{20, 30, 50, 70}));
-    CHECK_EQ(small.height(), std::size_t{3});
+    std::vector<std::uint64_t> ids; //ids collected in order
+    small.for_each_in_order([&](const MemoryRecord& r) { ids.push_back(r.id); }); //walk the tree smallest id first
+    CHECK_EQ(ids, (std::vector<std::uint64_t>{20, 30, 50, 70})); //in-order gives them sorted
+    CHECK_EQ(small.height(), std::size_t{3}); //hand-drawn: 50 -> 30 -> 20 is the longest path
 
     MemoryIndex sequential; //create a sequential tree for testing height
-    for (std::uint64_t v = 1; v <= 1000; ++v) {
-        REQUIRE(sequential.insert(MemoryRecord{v, "m" + std::to_string(v)}));
+    for (std::uint64_t v = 1; v <= 1000; ++v) { //insert ids 1 to 1000 in order
+        REQUIRE(sequential.insert(MemoryRecord{v, "m" + std::to_string(v)})); //each new id becomes a right child, so the tree is a chain
     }
     std::cout << "Sequential height: " << sequential.height() << "\n"; //print height of sequential tree
     CHECK_EQ(sequential.size(), std::size_t{1000}); //sequential tree should have 1000 nodes
 
     MemoryIndex shuffled; //create a shuffled tree for testing height
-    std::vector<std::uint64_t> values(1000);
+    std::vector<std::uint64_t> values(1000); //space for ids 1 to 1000
     std::iota(values.begin(), values.end(), 1); //fill values with 1 to 1000
     std::shuffle(values.begin(), values.end(), std::mt19937{631}); //use fixed seed for reproducibility - ensures the shuffled tree is consistent across runs
 	for (std::size_t i = 0; i < values.size(); ++i) { //insert shuffled values into the tree
-		REQUIRE(shuffled.insert(MemoryRecord{values[i], "m"}));
+		REQUIRE(shuffled.insert(MemoryRecord{values[i], "m"})); //every insert should succeed (no duplicates)
 	}
 	CHECK(shuffled.height() < sequential.height()); //shuffled tree is much shorter
-	std::cout << "bst height (n=1000): sequential=" << sequential.height() << ", shuffled=" << shuffled.height() << "\n";
+	std::cout << "bst height (n=1000): sequential=" << sequential.height() << ", shuffled=" << shuffled.height() << "\n"; //print both heights for the design log
 }
 
 //ctx_protected_items_and_over_budget - spec §8 item 4: system, pinned and recent items always survive
 TEST(ctx_protected_items_and_over_budget) {
-    //build items with one System, one pinned User, some Tool and Assistant items, and keep_recent = 2
-    //use a budget so small that every unprotected item must go
-    //check plan.keep holds only the system, pinned and last 2 indices
-    //check over_budget is true when even those are over the budget
-    //check a budget bigger than the total keeps every index and over_budget is false
-    std::vector<ContextItem> items{ //vector to hold context items for testing protected items and over budge
+    std::vector<ContextItem> items{ //vector to hold context items for testing protected items and over budget (85 tokens total)
         {Role::System, 20, false},    //0 protected (system)
 		{Role::User, 15, true},       //1 protected (pinned)
 		{Role::Tool, 10, false},      //2 unprotected
@@ -394,12 +377,12 @@ TEST(ctx_protected_items_and_over_budget) {
 
     ContextPlan tight = select_context(items, 30, 2); //budget too small even for protected items (total protected = 65)
 	CHECK_EQ(tight.keep, (std::vector<std::size_t>{0, 1, 4, 5})); //all protected items survive
-	CHECK_EQ(tight.total_tokens, std::size_t{65});
+	CHECK_EQ(tight.total_tokens, std::size_t{65}); //only the protected tokens are left
 	CHECK(tight.over_budget); //still over budget after dropping every unprotected item
 	ContextPlan roomy = select_context(items, 100, 2); //budget fits all 85 tokens
-	CHECK_EQ(roomy.keep, (std::vector<std::size_t>{0, 1, 2, 3, 4, 5}));
-	CHECK_EQ(roomy.total_tokens, std::size_t{85});
-	CHECK(!roomy.over_budget);
+	CHECK_EQ(roomy.keep, (std::vector<std::size_t>{0, 1, 2, 3, 4, 5})); //nothing is dropped
+	CHECK_EQ(roomy.total_tokens, std::size_t{85}); //the full total
+	CHECK(!roomy.over_budget); //fits, so not over budget
 }
 
 
