@@ -60,8 +60,8 @@ bool DepGraph::order_from(const std::string& root, std::vector<std::string>* out
         } //set the error message if error pointer is provided
         return false; //cannot order from an unknown node
     }
-    std::unordered_map<std::string, int> color; //placeholder for node colors (white=0, gray=1, black=2)
-    std::vector<std::string> path; //placeholder for the current DFS path
+    std::unordered_map<std::string, int> color; //node colors (white=0, gray=1, black=2)
+    std::vector<std::string> path; //the current DFS path
     out->clear();
     return dfs(root, color, path, out, error); //return the result of the DFS starting from root
 }
