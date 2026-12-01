@@ -469,12 +469,61 @@ TEST(pol_nested_chain_and_empty_chain) {
 
 //graph_chain_cycles_and_missing - spec §8 item 6: chain, diamond, self-loop, three-node cycle, missing requirement
 TEST(graph_chain_cycles_and_missing) {
-    //chain a>b, b>c: order_from("a") is {"c", "b", "a"}
-    //diamond a>b, a>c, b>d, c>d: order is {"d", "b", "c", "a"} and every skill appears once
-    //self-loop a>a: error is "cycle: a -> a"
-    //three-node cycle a>b, b>c, c>a: error is "cycle: a -> b -> c -> a"
-    //missing a>b, b>gone: error is "missing: gone (required by b)"
-    //unknown root: order_from("nope") error is "unknown: nope"
+    std::vector<std::string> order; //variable to store the order from order_from
+    std::string error; //variable to store error messages from order_from
+    DepGraph chainTest; //create a chain
+
+    for (const char* name : {"a", "b", "c"}) { //add nodes a, b, c to the chain
+        REQUIRE(chainTest.add_node(name));
+    }
+    REQUIRE(chainTest.add_edge("a", "b")); //add edge a>b
+    REQUIRE(chainTest.add_edge("b", "c")); //add edge b>c
+    REQUIRE(chainTest.order_from("a", &order, &error)); //get the order from "a"
+    CHECK_EQ(order, (std::vector<std::string>{"c", "b", "a"})); //check the expected order
+
+    DepGraph diamondTest; //create a diamond graph
+    for (const char* name : {"a", "b", "c", "d"}) { //add nodes for the diamond
+        REQUIRE(diamondTest.add_node(name));
+    }
+    REQUIRE(diamondTest.add_edge("a", "b")); //a requires b
+    REQUIRE(diamondTest.add_edge("a", "c")); //a requires c
+    REQUIRE(diamondTest.add_edge("b", "d")); //b requires d
+    REQUIRE(diamondTest.add_edge("c", "d")); //c also requires d (shared dependency, not a cycle)
+    REQUIRE(diamondTest.order_from("a", &order, &error)); //get load order from "a"
+    CHECK_EQ(order, (std::vector<std::string>{"d", "b", "c", "a"})); //d appears once before b and c
+
+    DepGraph selfLoopTest; //create a self-loop graph
+    REQUIRE(selfLoopTest.add_node("a")); //add single node "a"
+    REQUIRE(selfLoopTest.add_edge("a", "a")); //a requires itself
+    CHECK(!selfLoopTest.order_from("a", &order, &error)); //self-loop must fail
+    CHECK_EQ(error, std::string("cycle: a -> a")); //exact cycle error message
+
+    DepGraph cyclicalTest; //create a cyclical graph
+    for (const char* name : {"a", "b", "c"}) { //add nodes for three-node cycle
+        REQUIRE(cyclicalTest.add_node(name));
+    }
+    REQUIRE(cyclicalTest.add_edge("a", "b")); //a requires b
+    REQUIRE(cyclicalTest.add_edge("b", "c")); //b requires c
+    REQUIRE(cyclicalTest.add_edge("c", "a")); //c requires a, closing the cycle
+    CHECK(!cyclicalTest.order_from("a", &order, &error)); //cycle must fail
+    CHECK_EQ(error, std::string("cycle: a -> b -> c -> a")); //exact three-node cycle message
+
+    DepGraph missingTest; //a -> b -> gone
+    REQUIRE(missingTest.add_node("a")); //add node "a"
+    REQUIRE(missingTest.add_node("b")); //add node "b" (leave "gone" missing)
+    REQUIRE(missingTest.add_edge("a", "b")); //a requires b
+    REQUIRE(missingTest.add_edge("b", "gone")); //b requires missing skill "gone"
+    CHECK(!missingTest.order_from("a", &order, &error)); //missing requirement must fail
+    CHECK_EQ(error, std::string("missing: gone (required by b)")); //exact missing error message
+    CHECK(!missingTest.order_from("nope", &order, &error)); //unknown root must fail
+    CHECK_EQ(error, std::string("unknown: nope")); //exact unknown root message
+
+    DepGraph disconnectedTest; //create a disconnected graph
+    for (const char* name : {"a", "b", "c"}) { //add three isolated nodes
+        REQUIRE(disconnectedTest.add_node(name));
+    }
+    REQUIRE(disconnectedTest.order_from("a", &order, &error)); //get order starting from "a"
+    CHECK_EQ(order, (std::vector<std::string>{"a"})); //only "a" should be in the order since it's disconnected
 }
 
 //graph_dependents_order - spec §8 item 6: nearest first, alphabetical within a level
@@ -483,18 +532,121 @@ TEST(graph_dependents_order) {
     //dependents("base") should be {"a", "x", "top"} (distance 1 sorted, then distance 2)
     //dependents of a name that is not a node but is required (a missing skill) should still work
     //add a cycle and check dependents still ends and does not include the name itself
+    DepGraph g; //graph for dependents BFS tests
+    REQUIRE(g.add_node("base")); //add base skill
+    REQUIRE(g.add_node("a")); //add direct dependent "a"
+    REQUIRE(g.add_node("x")); //add direct dependent "x"
+    REQUIRE(g.add_node("top")); //add indirect dependent "top"
+    REQUIRE(g.add_edge("x", "base")); //x requires base (distance 1)
+    REQUIRE(g.add_edge("a", "base")); //a requires base (distance 1)
+    REQUIRE(g.add_edge("top", "a")); //top requires a (distance 2)
+    REQUIRE(g.add_edge("top", "x")); //top requires x (distance 2)
+    std::vector<std::string> deps = g.dependents("base"); //run BFS over reversed edges from "base"
+    CHECK_EQ(deps, (std::vector<std::string>{"a", "x", "top"})); //distance 1 alphabetical, then distance 2
+
+    REQUIRE(g.add_edge("top", "ghost")); //top requires a missing skill not added as a node
+    CHECK_EQ(g.dependents("ghost"), (std::vector<std::string>{"top"})); //dependents still works for missing names
+
+    REQUIRE(g.add_edge("base", "top")); //add a cycle back from base to top
+    CHECK_EQ(g.dependents("base"), (std::vector<std::string>{"a", "x", "top"})); //BFS terminates and excludes "base"
 }
 
 //index_postings_once_and_timing - spec §8 item 7: postings once per document, empty cases, and print timings
 TEST(index_postings_once_and_timing) {
-    //add(0, "table table format"): postings("table") should be {0} (only once)
-    //search("", 5) and search("nothing here", 5) and search("table", 0) should all be empty
-    //for 100, 1000 and 5000 generated documents (made of random words from a small word list):
-    // build a SkillIndex and a vector<string> of the same documents
-    // time many search() calls and many linear_search() calls with std::chrono::steady_clock
-    // CHECK_EQ that both give the same result
-    // print the average time per query for each (this is the design log table)
-    // (average = total time / number of queries, use the same queries for both so the comparison is fair)
+    SkillIndex smallIndex; //small index for edge cases
+    smallIndex.add(0, "table table format"); //repeated word should post doc 0 only once
+    REQUIRE(smallIndex.postings("table") != nullptr); //word must be indexed
+    CHECK_EQ(*smallIndex.postings("table"), (std::vector<std::size_t>{0})); //only posted once
+    CHECK_EQ(smallIndex.search("", 5), (std::vector<std::size_t>{})); //empty query
+    CHECK_EQ(smallIndex.search("nothing here", 5), (std::vector<std::size_t>{})); //no matching words
+    CHECK_EQ(smallIndex.search("table", 0), (std::vector<std::size_t>{})); //k == 0
+
+    //build vocabulary of words for synthetic timing tests
+    // word list expanded using ai-provided list btw
+    std::vector<std::string> vocab = {"woo", "whee", "wow", "whoa", "wobble",
+        "table", "format", "index", "search", "query",
+            "skill", "document", "vector", "string", "memory",
+            "parser", "token", "graph", "node", "cache",
+            "algorithm", "data", "structure", "performance", "optimization",
+            "random", "test1", "test2", "test3", "AAAAAAAAAAAAAAAAAAAAAAA",
+            "heap", "tree", "stack", "queue", "bucket",
+            "hash", "pointer", "array", "list", "edge",
+            "vertex", "cycle", "path", "depth", "breadth",
+            "prefix", "suffix", "buffer", "stream", "socket",
+            "thread", "mutex", "kernel", "packet", "router",
+            "server", "client", "compiler", "linker", "binary",
+            "policy", "chain", "audit", "allow", "deny",
+            "confirm", "limit", "window", "clock", "budget",
+            "context", "pinned", "recent", "system", "prompt",
+            "reply", "model", "script", "replay", "workspace",
+            "folder", "sandbox", "command", "summary", "report",
+            "metric", "score", "ranking", "posting", "catalog",
+            "apple", "banana", "cactus", "dolphin", "eclipse",
+            "falcon", "glacier", "harbor", "island", "jungle",
+            "kettle", "lantern", "meadow", "nebula", "orchard",
+            "pebble", "quartz", "rocket", "summit", "timber",
+            "umbrella", "velvet", "walnut", "zephyr", "biscuit",
+            "compass", "feather", "gravel", "horizon", "mosaic"
+    };
+    std::mt19937 rng(623); // fixed seed for repeatable documents and queries
+    std::vector<std::size_t> docCount = {100, 1000, 5000}; //document counts required by spec §8
+    const int numQueries = 20; //number of queries to average over for each size
+    const std::size_t docLength = 10; // number of words in each generated document
+    const std::size_t queryLength = 2; //two-word queries for the benchmark
+
+    std::vector<std::string> queries(numQueries); //same queries reused for both index and linear_search
+    for (int q = 0; q < numQueries; ++q) { //generate random two-word query strings
+        std::string query;
+        for (std::size_t i = 0; i < queryLength; ++i) {
+            if (i > 0) { //separate query words with a space
+                query += " ";
+            }
+            query += vocab[rng() % vocab.size()]; //pick a random word from vocab
+        }
+        queries[q] = query; //store the generated query
+    }
+
+    std::cout << "\nDocs\tIndex Avg (ms)\tLinear Avg (ms)\n"; //table header for design log
+
+    //benchmark across 100, 1000, and 5000 documents
+    for (std::size_t dc : docCount) {
+        SkillIndex index; //inverted index for this collection size
+        std::vector<std::string> documents(dc); //plain document vector for linear_search
+        for (std::size_t d = 0; d < dc; ++d) { //generate dc synthetic documents
+            std::string doc;
+            for (std::size_t w = 0; w < docLength; ++w) {
+                if (w > 0) { //separate words with a space
+                    doc += " ";
+                }
+                doc += vocab[rng() % vocab.size()]; //pick a random word from vocab
+            }
+            documents[d] = doc; // store document text for linear_search
+            index.add(d, doc); //index document in SkillIndex
+        }
+
+        std::vector<std::vector<std::size_t>> indexResults; //save results to compare with linear_search
+        auto startIndex = std::chrono::steady_clock::now(); //start timing inverted index queries
+        for (const auto& query : queries) { //for all queries in the current set
+            indexResults.push_back(index.search(query, 5)); //rum inverted index search
+        }
+        auto endIndex = std::chrono::steady_clock::now(); //stop timing inverted index queries
+        double indexAvgMs = std::chrono::duration<double, std::milli>(endIndex - startIndex).count() / numQueries; //average ms per query
+
+        //using the provided linear_search function to benchmark against the inverted index - per spec 8
+        std::vector<std::vector<std::size_t>> linearResults; //save linear_search results
+        auto startLinear = std::chrono::steady_clock::now(); //start timing linear_search queries
+        for (const auto& query : queries) {
+            linearResults.push_back(linear_search(documents, query, 5)); //run baseline linear scan
+        }
+        auto endLinear = std::chrono::steady_clock::now(); //stop timing linear_search queries
+        double linearAvgMs = std::chrono::duration<double, std::milli>(endLinear - startLinear).count() / numQueries; //average ms per query
+
+        for (int q = 0; q < numQueries; ++q) { //for all queries
+            CHECK_EQ(indexResults[q], linearResults[q]); //verify both searches return the exact same ranking
+        }
+
+        std::cout << dc << "\t" << indexAvgMs << "\t" << linearAvgMs << "\n"; // print average ms/query for the design log
+    }
 }
 
 
