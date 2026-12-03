@@ -1,7 +1,10 @@
 # ECE 309 · Final Project starter — Skills, Memory, and Command Policy
 
-Read `Final_spec.md` (in this folder) first. This file only covers setting up the repo.
+This final project for ECE 309 builds upon my previous code for project 2 and 3. It has MinHeap, top_k, LruCache, MemoryIndex, and select_context for memory and context budgeting. The four command policies and composite PolicyChain are present for simulated command permission checks. Lastly, DepGraph for DFS and BFS plus SkillIndex for skills.
 
+Overall, this project is now complete and is a lightweigh C++ agent runtime program. It manages multi-turn conversations while giving the model tools, memory, skills, and permissions-checking for commands. In the current state it doesn't actually talk with a real AI model, but it would not be too difficult to get it working with a real one.
+
+# Original Read Me:
 ## 1. Bring your P2 and P3 code
 
 Copy eight files from your P3 repo (details in `src/core/README.md` and `src/tools/README.md`):
