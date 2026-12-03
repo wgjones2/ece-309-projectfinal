@@ -4,7 +4,7 @@ This final project for ECE 309 builds upon my previous code for project 2 and 3.
 
 Overall, this project is now complete and is a lightweigh C++ agent runtime program. It manages multi-turn conversations while giving the model tools, memory, skills, and permissions-checking for commands. In the current state it doesn't actually talk with a real AI model, but it would not be too difficult to get it working with a real one.
 
-*Just for fun, I used Gemini Carbon in Antigravity to convert this project to be used with an actual Gemini API key (which can be obtained for free at https://aistudio.google.com) to use the harness with cheap Gemini flash models (it auto defaults to cheaper models if the normal flash model is not available). I put this version out on a different repo (ece-309-projectfinalgeminidemo: https://github.com/wgjones2/ece-309-projectfinalgeminidemo). This version that works with an actual AI model only changed 496 lines of code from this version, so not much had to be changed.*
+**Just for fun, I used Gemini Carbon in Antigravity to convert this project to be used with an actual Gemini API key (which can be obtained for free at https://aistudio.google.com) to use the harness with cheap Gemini flash models (it auto defaults to cheaper models if the normal flash model is not available). I put this version out on a different repo (ece-309-projectfinalgeminidemo: https://github.com/wgjones2/ece-309-projectfinalgeminidemo). This version that works with an actual AI model only changed 496 lines of code from this version, so not much had to be changed.**
 
 # Original Read Me:
 ## 1. Bring your P2 and P3 code
